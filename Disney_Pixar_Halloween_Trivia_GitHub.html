@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Disney & Pixar — Halloween Trivia Challenge</title>
+<style>
+  :root{--bg1:#1b2a6b;--bg2:#f9a826;--accent:#ff7f50;}
+  html,body{height:100%;margin:0;}
+  body{
+    font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+    background: linear-gradient(135deg, rgba(27,42,107,0.95), rgba(249,168,38,0.92));
+    color:#fff; display:flex; align-items:center; justify-content:center; padding:24px;
+  }
+  .app{width:100%;max-width:980px;border-radius:14px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,0.35);background:linear-gradient(180deg, rgba(255,255,255,0.04), rgba(0,0,0,0.04));position:relative;}
+  header{padding:18px 22px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(90deg, rgba(0,0,0,0.08), rgba(0,0,0,0.02));}
+  header h1{margin:0;font-size:20px;display:flex;align-items:center;gap:10px;}
+  .intro{padding:34px;text-align:center;position:relative;}
+  .controls{margin-top:18px;display:flex;gap:12px;align-items:center;justify-content:center;}
+  .btn{background:#001f7a;color:#fff;border:none;padding:10px 16px;border-radius:10px;cursor:pointer;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,0.25);}
+  .btn.secondary{background:transparent;border:1px solid rgba(255,255,255,0.12);}
+  .quiz-area{display:none;padding:28px 36px;min-height:480px;position:relative;}
+  .meta{display:flex;justify-content:space-between;align-items:center;gap:12px;}
+  .question{font-size:1.25rem;margin:18px 0;}
+  .answers{display:grid;grid-template-columns:1fr;gap:10px;max-width:820px;margin:0 auto;}
+  .answers button{background:#fff;color:#111;border-radius:10px;padding:12px 14px;border:none;font-size:1rem;cursor:pointer;}
+  .answers button.correct{background:#2ecc71;color:#fff;}
+  .answers button.wrong{background:#e74c3c;color:#fff;}
+  .result{margin-top:16px;font-weight:700;}
+  .funfact{margin-top:8px;font-style:italic;color:#fff3bf;}
+  .image-reveal{margin-top:14px;width:100%;max-width:680px;margin-left:auto;margin-right:auto;border-radius:10px;overflow:hidden;transform-origin:center;opacity:0;transform:scale(0.96);transition:opacity 600ms ease, transform 700ms cubic-bezier(.2,.9,.2,1);}
+  .image-reveal.show{opacity:1;transform:scale(1);}
+  .image-reveal img{width:100%;height:auto;display:block;object-fit:cover;}
+  .next-row{display:flex;justify-content:center;margin-top:18px;}
+  .score-screen{padding:48px;text-align:center;}
+  .confetti-canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:5;}
+  footer{padding:12px 18px;text-align:center;font-size:13px;opacity:0.95;background:linear-gradient(180deg, rgba(0,0,0,0.02), rgba(0,0,0,0.06));}
+  @media(min-width:720px){ .answers{grid-template-columns:1fr 1fr;} .image-reveal{max-width:760px;} }
+</style>
+</head>
+<body>
+<div class="app" role="application" aria-label="Disney and Pixar Halloween Trivia">
+  <header>
+    <h1>🎃 Disney & Pixar — Trivia Challenge</h1>
+    <div style="display:flex;gap:12px;align-items:center;">
+      <div style="font-size:13px;opacity:0.95;">Questions: <span id="count">30</span></div>
+      <div style="font-size:13px;opacity:0.95;">Score: <strong id="live-score">0</strong></div>
+    </div>
+  </header>
+
+  <div class="intro" id="intro-screen">
+    <h2 style="margin:6px 0 6px 0;">Welcome!</h2>
+    <div class="controls">
+      <button class="btn" id="start-btn">Start Game ▶️</button>
+      <button class="btn secondary" id="enable-sound">🔊 Enable Sound</button>
+    </div>
+    <p style="margin-top:10px;font-size:13px;color:#fff8cc;">Tip: Click “Enable Sound” then “Start Game”. If using Chrome on Mac, clicking both helps the browser allow audio.</p>
+  </div>
+
+  <main class="quiz-area" id="quiz-area" aria-live="polite">
+    <div class="meta">
+      <div id="q-number">Question 1</div>
+      <div id="timer" style="opacity:0.85;">&nbsp;</div>
+    </div>
+
+    <div class="question" id="question-text">Question appears here</div>
+    <div class="answers" id="answers"></div>
+
+    <div class="result" id="result"></div>
+    <div class="funfact" id="funfact"></div>
+
+    <div class="image-reveal" id="image-reveal" aria-hidden="true"><img id="reveal-img" src="" alt="Reveal image"></div>
+
+    <div class="next-row">
+      <button class="btn" id="next-btn" style="display:none;">Next Question</button>
+    </div>
+  </main>
+
+  <canvas class="confetti-canvas" id="confetti-canvas"></canvas>
+
+  <footer id="footer">Enjoy — and Happy Halloween!</footer>
+</div>
+
+<!-- Audio assets: intro loop (spooky), chime (correct), boo (wrong), outro loop -->
+<audio id="halloween-loop" loop preload="auto">
+  <source src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_5f3f1d1bc5.mp3?filename=creepy-ambience-10846.mp3" type="audio/mpeg">
+</audio>
+<audio id="chime" preload="auto">
+  <source src="https://cdn.pixabay.com/download/audio/2021/08/04/audio_a2b9b1d9f8.mp3?filename=button-3-123215.mp3" type="audio/mpeg">
+</audio>
+<audio id="boo" preload="auto">
+  <source src="https://cdn.pixabay.com/download/audio/2021/08/04/audio_9f4a3d4d4a.mp3?filename=boo-123280.mp3" type="audio/mpeg">
+</audio>
+<audio id="main-theme" preload="auto">
+  <source src="https://cdn.pixabay.com/download/audio/2022/10/18/audio_8cfd8e71da.mp3?filename=fun-background-music-11948.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+// 30 questions (mix classic + 10 Halloween harder ones). Each has an img (public domain or pixabay placeholder).
+// You can replace img URLs with official stills later if you have them.
+const questions = [
+  {q:"In Toy Story, what was the name of the pizza place where the toys often ended up?", a:["Pizza Planet","Pizza Hub","Toy Pizza","Space Slice"], correct:0, fact:"Pizza Planet became a recurring Easter egg across many Pixar films.", img:"https://cdn.pixabay.com/photo/2016/03/05/19/02/pizza-1239102_640.jpg"},
+  {q:"What song does Elsa famously sing in Frozen?", a:["Into the Unknown","Do You Want to Build a Snowman?","Let It Go","Love Is an Open Door"], correct:2, fact:"‘Let It Go’ won the Academy Award for Best Original Song (2014).", img:"https://cdn.pixabay.com/photo/2016/11/29/10/07/fantasy-1866103_640.jpg"},
+  {q:"In Finding Nemo, what is Dory’s biggest problem?", a:["She’s clumsy","She forgets things","She talks too much","She’s afraid of sharks"], correct:1, fact:"Dory’s short-term memory loss is central to her charm and story role.", img:"https://cdn.pixabay.com/photo/2016/03/27/20/50/fish-1283896_640.jpg"},
+  {q:"Which Pixar film features the quote ‘Adventure is out there!’?", a:["Up","Cars","Inside Out","Coco"], correct:0, fact:"That line became a rallying cry for the film’s spirit of exploration.", img:"https://cdn.pixabay.com/photo/2018/11/29/21/15/house-3841618_640.jpg"},
+  {q:"What year did the first Toy Story release?", a:["1993","1995","1997","1999"], correct:1, fact:"Toy Story (1995) was the first full-length CGI animated feature ever released.", img:"https://cdn.pixabay.com/photo/2016/11/22/19/04/old-tv-1850262_640.jpg"},
+  {q:"In Monsters, Inc., what color is Sulley’s fur?", a:["Blue with purple spots","Green with blue spots","Purple with yellow spots","Blue with yellow spots"], correct:0, fact:"Sulley’s fur was a major technical achievement in rendering hair.", img:"https://cdn.pixabay.com/photo/2019/08/12/12/52/monster-4399958_640.png"},
+  {q:"Which Disney villain turned into a dragon?", a:["Ursula","Maleficent","Jafar","Hades"], correct:1, fact:"Maleficent transforms into a dragon in Sleeping Beauty, an iconic sequence.", img:"https://cdn.pixabay.com/photo/2017/01/31/13/14/evil-2022099_640.png"},
+  {q:"In Aladdin, what’s the name of Jasmine’s tiger?", a:["Rajah","Bagheera","Khan","Shere"], correct:0, fact:"Rajah protects Jasmine and symbolizes loyalty.", img:"https://cdn.pixabay.com/photo/2014/03/28/15/01/tiger-298013_640.jpg"},
+  {q:"What’s the name of the racing competition in Cars?", a:["Lightning Cup","Piston Cup","Speedway Series","Motor Mania"], correct:1, fact:"The Piston Cup mirrors real-world stock car racing trophies.", img:"https://cdn.pixabay.com/photo/2016/11/29/03/53/car-1867205_640.jpg"},
+  {q:"In The Incredibles, what is the mother’s superhero name?", a:["Elastigirl","Supermom","Stretch","Violet"], correct:0, fact:"Elastigirl’s name nods to her flexibility powers.", img:"https://cdn.pixabay.com/photo/2014/10/23/18/05/mother-500449_640.jpg"},
+  {q:"In Coco, what connects Miguel to his ancestors?", a:["A guitar","A necklace","A photo album","A songbook"], correct:0, fact:"Music and the guitar are central to Coco’s plot and themes.", img:"https://cdn.pixabay.com/photo/2016/09/30/19/10/guitar-1707017_640.jpg"},
+  {q:"Who voiced Genie in the 1992 Aladdin film?", a:["Tom Hanks","Eddie Murphy","Robin Williams","Will Smith"], correct:2, fact:"Robin Williams improvised much of Genie’s dialogue, creating a unique performance.", img:"https://cdn.pixabay.com/photo/2015/09/05/20/02/comedian-926314_640.jpg"},
+  {q:"In Moana, what is the name of the demigod who helps her?", a:["Maui","Hercules","Tui","Tama"], correct:0, fact:"Maui’s character is inspired by Polynesian myths and tattoo art.", img:"https://cdn.pixabay.com/photo/2016/11/29/09/08/statue-1865760_640.jpg"},
+  {q:"Which Disney princess has a cooking dream and opens a restaurant?", a:["Ariel","Tiana","Rapunzel","Belle"], correct:1, fact:"Tiana is Disney’s first African-American princess and a hardworking protagonist.", img:"https://cdn.pixabay.com/photo/2016/08/10/07/12/restaurant-1581814_640.jpg"},
+  {q:"Which Pixar film centers on emotions inside a girl's mind?", a:["Soul","Inside Out","Turning Red","Brave"], correct:1, fact:"Inside Out consulted psychologists to shape its emotional characters.", img:"https://cdn.pixabay.com/photo/2016/11/29/12/54/brain-1866656_640.jpg"},
+
+  // Halloween-themed (10 initially, we'll add 5 more to reach 30)
+  {q:"In Coco, what festival is central to the story's setting?", a:["Dia de los Muertos","Halloween","All Saints' Day","Festival of Lights"], correct:0, fact:"Coco is deeply rooted in Dia de los Muertos traditions of Mexico.", img:"https://cdn.pixabay.com/photo/2019/10/30/08/12/skull-4598528_640.jpg"},
+  {q:"Which director created The Nightmare Before Christmas (story by)?", a:["Henry Selick","Tim Burton","John Lasseter","Brad Bird"], correct:1, fact:"Tim Burton wrote the story and characters; Henry Selick directed the stop-motion film.", img:"https://cdn.pixabay.com/photo/2019/10/30/09/18/pumpkin-4598779_640.jpg"},
+  {q:"In The Nightmare Before Christmas, Jack Skellington rules which town?", a:["Halloween Town","Christmas Town","Spookyville","Pumpkin City"], correct:0, fact:"Halloween Town is the spooky home where Jack is the 'Pumpkin King'.", img:"https://cdn.pixabay.com/photo/2016/10/31/18/20/ghost-1783334_640.jpg"},
+  {q:"Which Disney movie features a spooky mansion attraction adaptation?", a:["The Haunted Mansion","Hocus Pocus","Ghostbusters","Maleficent"], correct:0, fact:"The Haunted Mansion film is inspired by Disney’s theme-park attraction.", img:"https://cdn.pixabay.com/photo/2018/09/28/16/54/abandoned-house-3708632_640.jpg"},
+  {q:"What is the name of the Sanderson sisters movie (1993)?", a:["Hocus Pocus","Practical Magic","The Witches","Sister Witch"], correct:0, fact:"Hocus Pocus became a cult classic and resurged in popularity around Halloween.", img:"https://cdn.pixabay.com/photo/2017/10/31/18/42/hocus-pocus-2905874_640.jpg"},
+  {q:"In Frankenweenie, what is Victor's pet's name?", a:["Sparky","Bolt","Zero","Rex"], correct:0, fact:"Frankenweenie (Tim Burton) is a heartfelt black-and-white animated tale about a boy and his dog.", img:"https://cdn.pixabay.com/photo/2013/07/13/11/52/dog-158385_640.jpg"},
+  {q:"Which Pixar short features monsters throwing a party to scare kids?", a:["Party Monsters","Boo Bash","Party Central","Scare Day"], correct:2, fact:"Party Central is a short tied to Monsters University showing college-era antics.", img:"https://cdn.pixabay.com/photo/2017/01/31/10/13/party-2026625_640.jpg"},
+  {q:"In Disney's 'The Black Cauldron', which creature is a terrifying servant?", a:["Horned King","Gurgi","Taran","King Arthur"], correct:0, fact:"The Horned King is one of Disney’s darker villains from a 1985 fantasy film.", img:"https://cdn.pixabay.com/photo/2016/11/29/12/08/skull-1866599_640.jpg"},
+  {q:"Which film includes a scene with carved, glowing pumpkins that come to life?", a:["The Nightmare Before Christmas","Coco","Hocus Pocus","Toy Story"], correct:0, fact:"Nightmare Before Christmas features lively Halloween props and creatures.", img:"https://cdn.pixabay.com/photo/2017/10/28/10/17/pumpkins-2897864_640.jpg"},
+  {q:"Which Disney park event celebrates Halloween with characters and spooky decorations?", a:["Mickey's Not-So-Scary Halloween Party","Disney Boo Fest","Haunted Nights","Spooky Magic"], correct:0, fact:"Mickey's Not-So-Scary Halloween Party is a family-friendly Halloween celebration at Disney parks.", img:"https://cdn.pixabay.com/photo/2016/10/28/20/57/halloween-1773665_640.jpg"},
+
+  // 5 additional Halloween-related questions (harder)
+  {q:"Which Disney Channel movie is built around a town full of Halloween magic and witches?", a:["Halloweentown","The Watcher in the Woods","Don't Look Under the Bed","Twitches"], correct:0, fact:"Halloweentown (1998) is a Halloween classic on Disney Channel.", img:"https://cdn.pixabay.com/photo/2017/10/31/22/14/halloween-2897631_640.jpg"},
+  {q:"Which TV special features 'Toy Story' characters in a spooky Halloween short?", a:["Toy Story of Terror!","Toy Tale of Fright","Boo to You Toys","Toy Nightmares"], correct:0, fact:"Toy Story of Terror! is a 2013 TV special with a spooky vibe.", img:"https://cdn.pixabay.com/photo/2016/10/29/15/14/halloween-1789939_640.jpg"},
+  {q:"In 'The Adventures of Ichabod and Mr. Toad', which legendary figure appears?", a:["The Headless Horseman","Captain Hook","The Bogeyman","The Witch King"], correct:0, fact:"The Headless Horseman is a famous figure from Washington Irving's tale.", img:"https://cdn.pixabay.com/photo/2017/10/30/08/27/horseman-4598200_640.jpg"},
+  {q:"Which Disney film's villain is called the Horned King?", a:["The Black Cauldron","The Sword in the Stone","The Rescuers","The Emperor's New Groove"], correct:0, fact:"The Horned King is a menacing villain from The Black Cauldron.", img:"https://cdn.pixabay.com/photo/2016/11/29/12/08/skull-1866599_640.jpg"},
+  {q:"Which Pixar film spawned a Halloween-themed short called 'Boo' or featured Halloween 'tricks'?", a:["Monsters, Inc.","Cars","A Bug's Life","Finding Nemo"], correct:0, fact:"Monsters, Inc. and its shorts often play with scariness and Halloween themes.", img:"https://cdn.pixabay.com/photo/2016/10/31/18/20/ghost-1783334_640.jpg"}
+];
+
+// Add 0-based indexes and shuffle for random order
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; }
+let quizQuestions = shuffle([...questions]);
+let current = 0, score = 0, total = quizQuestions.length;
+document.addEventListener('DOMContentLoaded', ()=>{ document.getElementById('count').innerText = total; });
+
+const startBtn = document.getElementById('start-btn');
+const enableSoundBtn = document.getElementById('enable-sound');
+const halloweenAudio = document.getElementById('halloween-loop');
+const mainAudio = document.getElementById('main-theme');
+const chime = document.getElementById('chime');
+const boo = document.getElementById('boo');
+let soundEnabled = false;
+
+// clicking Enable Sound attempts to play a short audio, giving Chrome a user gesture for future play
+enableSoundBtn.addEventListener('click', ()=>{
+  try{
+    halloweenAudio.volume = 0.25;
+    halloweenAudio.play().then(()=>{
+      soundEnabled = true;
+      enableSoundBtn.innerText = "🔊 Sound Enabled";
+      enableSoundBtn.classList.add('secondary');
+    }).catch((e)=>{
+      console.warn('Audio play blocked', e);
+      alert('Audio blocked by browser. Try clicking Start Game then click Enable Sound again.');
+    });
+  }catch(e){ console.warn(e); alert('Audio not available.'); }
+});
+
+// Also allow Start Game to enable audio in case user clicks only that
+startBtn.addEventListener('click', ()=>{
+  // If user didn't enable sound explicitly, try to play a tiny chime to acquire permission
+  if(!soundEnabled){
+    try{
+      chime.play().then(()=>{ soundEnabled = true; enableSoundBtn.innerText = "🔊 Sound Enabled"; enableSoundBtn.classList.add('secondary'); }).catch(()=>{});
+    }catch(e){}
+  }
+  // hide intro, show quiz
+  document.getElementById('intro-screen').style.display = 'none';
+  document.getElementById('quiz-area').style.display = 'block';
+  // if halloween intro is playing, fade it out and silence; keep silence during questions
+  if(soundEnabled && !halloweenAudio.paused){
+    // fade out halloween audio quickly
+    let step=0;
+    const fadeOut = setInterval(()=>{
+      step++; halloweenAudio.volume = Math.max(0, 0.25 - step*0.05);
+      if(step>5){ clearInterval(fadeOut); halloweenAudio.pause(); halloweenAudio.currentTime=0; }
+    },80);
+  }
+  loadQuestion();
+});
+
+function loadQuestion(){
+  document.getElementById('result').innerText=''; document.getElementById('funfact').innerText='';
+  const q = quizQuestions[current];
+  document.getElementById('q-number').innerText = `Question ${current+1} / ${total}`;
+  document.getElementById('question-text').innerText = q.q;
+  const answersEl = document.getElementById('answers'); answersEl.innerHTML='';
+  q.a.forEach((opt,i)=>{
+    const btn = document.createElement('button');
+    btn.innerText = opt;
+    btn.addEventListener('click', ()=> checkAnswer(i, btn));
+    answersEl.appendChild(btn);
+  });
+  document.getElementById('next-btn').style.display='none';
+  const reveal = document.getElementById('image-reveal'); reveal.classList.remove('show');
+  document.getElementById('reveal-img').src=''; document.getElementById('reveal-img').alt='';
+  document.getElementById('live-score').innerText = score;
+}
+
+function checkAnswer(selected, btn){
+  const q = quizQuestions[current];
+  const buttons = Array.from(document.querySelectorAll('.answers button'));
+  buttons.forEach((b,idx)=>{ b.disabled=true; if(idx===q.correct) b.classList.add('correct'); if(idx===selected && idx!==q.correct) b.classList.add('wrong'); });
+  if(selected===q.correct){
+    score++;
+    // play chime if sound enabled
+    if(soundEnabled){ try{ chime.currentTime=0; chime.play().catch(()=>{}); }catch(e){} }
+  } else {
+    if(soundEnabled){ try{ boo.currentTime=0; boo.play().catch(()=>{}); }catch(e){} }
+  }
+  document.getElementById('result').innerText = selected===q.correct ? '✅ Correct!' : `❌ The right answer was: ${q.a[q.correct]}`;
+  document.getElementById('funfact').innerText = q.fact || '';
+  // show image reveal always
+  const imgEl = document.getElementById('reveal-img'); imgEl.src = q.img || ''; imgEl.alt = 'Image for '+(q.q).slice(0,40);
+  const reveal = document.getElementById('image-reveal');
+  imgEl.onload = ()=>{ reveal.classList.add('show'); };
+  imgEl.onerror = ()=>{ reveal.classList.add('show'); };
+  document.getElementById('next-btn').style.display='inline-block';
+  document.getElementById('live-score').innerText = score;
+}
+
+document.getElementById('next-btn').addEventListener('click', ()=>{
+  current++;
+  if(current<total) loadQuestion(); else showFinal();
+});
+
+function showFinal(){
+  const area = document.getElementById('quiz-area');
+  area.innerHTML = `<div class="score-screen"><h2>You scored ${score} out of ${total}! 🏆</h2><p>Thanks for playing and Happy Halloween!</p></div>`;
+  startConfetti();
+  // play halloween outro loop if sound enabled
+  if(soundEnabled){
+    try{
+      mainAudio.pause(); mainAudio.currentTime=0;
+      halloweenAudio.volume = 0.35; halloweenAudio.play().catch(()=>{});
+    }catch(e){}
+  }
+}
+
+// Confetti
+const confettiCanvas = document.getElementById('confetti-canvas');
+const ctx = confettiCanvas.getContext('2d');
+function resizeCanvas(){ confettiCanvas.width = confettiCanvas.offsetWidth; confettiCanvas.height = confettiCanvas.offsetHeight; }
+window.addEventListener('resize', resizeCanvas); resizeCanvas();
+let confetti=[];
+function makeConfetti(){ confetti=[]; for(let i=0;i<220;i++){ confetti.push({ x:Math.random()*confettiCanvas.width, y:Math.random()*-confettiCanvas.height, r:Math.random()*6+3, d:Math.random()*2+1, color:`hsl(${Math.random()*360},90%,60%)`, tilt:Math.random()*10 }); } }
+function drawConfetti(){ ctx.clearRect(0,0,confettiCanvas.width,confettiCanvas.height); confetti.forEach(c=>{ ctx.beginPath(); ctx.fillStyle=c.color; ctx.ellipse(c.x,c.y,c.r,c.r*0.6,c.tilt,0,Math.PI*2); ctx.fill(); c.y+=c.d*3; c.x+=Math.sin(c.tilt)*2; if(c.y>confettiCanvas.height) c.y=-10; }); }
+let confettiTimer; function startConfetti(){ makeConfetti(); confettiTimer=setInterval(drawConfetti,20); setTimeout(()=>clearInterval(confettiTimer),7000); }
+
+// preload images
+quizQuestions.forEach(q=>{ if(q.img){ const im=new Image(); im.src=q.img; } });
+
+</script>
+</body>
+</html>
